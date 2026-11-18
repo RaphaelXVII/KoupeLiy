@@ -4,22 +4,82 @@
   background: #12161a;
   color: #e7ecef;
   line-height: 1.5;
+
+  /* --- Design tokens: one small, consistent scale used everywhere --- */
+  /* Corner radii: large surfaces vs. controls/inline chips. */
+  --radius-surface: 1.1rem;  /* cards, header, big panels */
+  --radius-control: 0.55rem; /* buttons, inputs */
+  --radius-chip: 2rem;       /* pills, tags, language links */
+  /* Spacing scale (4/8/16/24/32) so margins share one rhythm. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+  /* Secondary text: nudged lighter than the old #9aa6b0 so the dimmest copy
+     clears WCAG AA (4.5:1) on the dark background even on cheap screens. */
+  --text-muted: #aab4be;
+
+  /* --- Color palette: one defined value per job, referenced everywhere --- */
+  /* NOTE: the barber-pole stripe colors (gauge pattern + .barber-pole) and the
+     payment-method brand colors are intentionally NOT tokenized — they are
+     brand/identity artwork, not UI chrome, and stay exactly as they are. */
+
+  /* Surfaces: a three-step dark stack (page darkest, cards, sunken inputs). */
+  --surface-page: #12161a;
+  --surface-card: #1b2026;
+  --surface-sunken: #11151a;
+  --border: #2c333b;
+  --border-strong: #4a535d;
+
+  /* Brand navy — the header/identity bar. */
+  --color-brand-navy: #0a1b33;
+
+  /* Primary action: the single blue for the main button / current action. */
+  --color-primary: #1d6fe0;
+  --color-primary-hover: #3a84ec;
+  --on-primary: #ffffff;
+
+  /* Links (distinct, lighter blue so links don't read as buttons). */
+  --color-link: #5aa9ff;
+  /* Soft accent: light-blue chips/tags/highlights derived from the brand. */
+  --color-accent-soft: #9ec9ff;
+  --color-accent-soft-hover: #b6d6ff;
+  --color-highlight: #16335e; /* "it's you" / "now serving" row fill */
+
+  /* Success: one green for "your turn", confirmations. */
+  --color-success: #10692f;
+  --color-success-border: #1c8f45;
+  --on-success: #eafff0;
+
+  /* Danger / error: brand red for destructive actions, softer red for text. */
+  --color-danger: #d7272b;
+  --color-danger-hover: #e8413f;
+  --color-error: #ff6b63;
+
+  /* Caution amber: the undo/recovery bar — distinct from success and danger. */
+  --color-caution-bg: #2a2214;
+  --color-caution-border: #5a4a1f;
+  --color-caution: #9b6b1b;
+  --color-caution-hover: #b57f26;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-a { color: #5aa9ff; text-underline-offset: .2em; }
+a { color: var(--color-link); text-underline-offset: .2em; }
 .site-header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 1rem;
   padding: 1rem max(1.25rem, calc((100vw - 68rem) / 2));
-  background: #0a1b33;
+  background: var(--color-brand-navy);
   color: #fff;
+  border-radius: var(--radius-surface);
+  margin: 0.75rem;
 }
 .site-header a { color: inherit; }
 .brand { grid-column: 2; font-size: 1.5rem; font-weight: 800; text-decoration: none; text-align: center; }
-.brand span { color: #9ec9ff; }
+.brand span { color: var(--color-accent-soft); }
 .header-actions { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .dashboard-link {
   display: inline-flex;
@@ -28,18 +88,18 @@ a { color: #5aa9ff; text-underline-offset: .2em; }
   width: 2.4rem;
   height: 2.4rem;
   border-radius: 0.5rem;
-  background: #9ec9ff;
+  background: var(--color-accent-soft);
   font-size: 1.25rem;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
 }
-.dashboard-link:hover { background: #b6d6ff; }
+.dashboard-link:hover { background: var(--color-accent-soft-hover); }
 .signout-button {
   min-height: auto;
   padding: 0.3rem 0.6rem;
   border-radius: 0.45rem;
-  background: #d7272b;
+  background: var(--color-danger);
   color: #fff;
   font-weight: 700;
   font-size: 0.8rem;
@@ -47,19 +107,19 @@ a { color: #5aa9ff; text-underline-offset: .2em; }
   cursor: pointer;
   white-space: nowrap;
 }
-.signout-button:hover { background: #e8413f; }
+.signout-button:hover { background: var(--color-danger-hover); }
 main { max-width: 70.5rem; padding: 1.5rem 1.25rem 3rem; margin: auto; }
 .languages { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 2rem; }
 .languages a {
   padding: .4rem .75rem;
-  border: 1px solid #3a4550;
+  border: 1px solid var(--border-strong);
   border-radius: 2rem;
   text-decoration: none;
   font-size: .9rem;
 }
-.languages [aria-current] { color: white; background: #0057b7; border-color: #0057b7; }
+.languages [aria-current] { color: white; background: var(--color-primary); border-color: var(--color-primary); }
 .join-layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem; align-items: stretch; }
-.intro, .card { border-radius: 1.25rem; padding: clamp(1.25rem, 4vw, 3rem); }
+.intro, .card { border-radius: var(--radius-surface); padding: clamp(1.25rem, 4vw, 3rem); }
 .intro {
   display: flex;
   align-items: center;
@@ -69,8 +129,8 @@ main { max-width: 70.5rem; padding: 1.5rem 1.25rem 3rem; margin: auto; }
 }
 .intro-text { display: grid; align-content: center; flex: 1 1 auto; }
 .intro h1 { max-width: 13ch; font-size: clamp(2.5rem, 6vw, 4.75rem); letter-spacing: -.06em; }
-.intro p { max-width: 34ch; margin-bottom: 0; color: #9aa6b0; }
-.card { background: #1b2026; border: 1px solid #2c333b; }
+.intro p { max-width: 34ch; margin-bottom: 0; color: var(--text-muted); }
+.card { background: var(--surface-card); border: 1px solid var(--border); }
 /* The join-page card has no box — it's just the heading and form on the page */
 .join-layout .card { background: transparent; border: 0; padding-top: 0; }
 h1, h2 { margin: 0 0 1rem; line-height: 1.1; }
@@ -80,9 +140,9 @@ input, select, textarea {
   width: 100%;
   min-height: 3rem;
   padding: .6rem .75rem;
-  border: 1px solid #4a535d;
-  border-radius: .55rem;
-  background: #11151a;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
   color: inherit;
 }
 textarea { resize: vertical; min-height: 5rem; }
@@ -90,21 +150,21 @@ button {
   min-height: 2.75rem;
   padding: .6rem 1rem;
   border: 0;
-  border-radius: .55rem;
-  background: #1d6fe0;
-  color: white;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: var(--on-primary);
   font-weight: 650;
   cursor: pointer;
 }
-button:hover { background: #3a84ec; }
+button:hover { background: var(--color-primary-hover); }
 /* Give the main submit button clear breathing room from the input above it.
    Scoped to the join form and the login form so dashboard buttons are
    unaffected. */
 .join-layout button,
 .ticket form button[type="submit"] { width: 100%; margin-top: 1.75rem; }
 :focus-visible { outline: 3px solid #9b551b; outline-offset: 3px; }
-.error { color: #ff6b63; }
-.muted { color: #9aa6b0; }
+.error { color: var(--color-error); }
+.muted { color: var(--text-muted); }
 .ticket { max-width: 36rem; }
 .status { font-size: 1.25rem; font-weight: 750; }
 .position { font-size: 1.4rem; padding-inline: .4rem; }
@@ -117,7 +177,7 @@ button:hover { background: #3a84ec; }
 }
 .queue-header h2 { margin: 0; font-size: 1.15rem; }
 .queue { list-style: none; padding-left: 0; margin-bottom: 0; }
-.queue li { padding: .75rem .25rem; border-bottom: 1px solid #2c333b; }
+.queue li { padding: .75rem .25rem; border-bottom: 1px solid var(--border); }
 .queue-entry strong { overflow-wrap: anywhere; }
 @media (max-width: 42rem) {
   .join-layout { grid-template-columns: 1fr; }
@@ -223,7 +283,7 @@ button:hover { background: #3a84ec; }
   border: 0;
   padding: 0;
   min-height: auto;
-  color: #5aa9ff;
+  color: var(--color-link);
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: .2em;
@@ -285,13 +345,13 @@ button:hover { background: #3a84ec; }
   filter: blur(3px);
   user-select: none;
 }
-.queue li.me { background: #16335e; border-radius: 0.6rem; }
+.queue li.me { background: var(--color-highlight); border-radius: 0.6rem; }
 .you-tag {
   display: inline-block;
   margin-left: 0.4rem;
   padding: 0.05rem 0.5rem;
   border-radius: 1rem;
-  background: #0057b7;
+  background: var(--color-primary);
   color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
@@ -301,7 +361,8 @@ button:hover { background: #3a84ec; }
 /* Intro box visuals column: center the circular wait-time gauge */
 .intro-visuals {
   display: flex;
-  flex: none;
+  flex: 1 1 auto;
+  align-self: center;
   align-items: center;
   justify-content: center;
   gap: clamp(1rem, 4vw, 2rem);
@@ -312,8 +373,8 @@ button:hover { background: #3a84ec; }
    --pct custom property, with the estimated minutes shown in the middle. */
 .wait-gauge {
   position: relative;
-  width: clamp(8rem, 30vw, 11rem);
-  height: clamp(8rem, 30vw, 11rem);
+  width: clamp(10rem, 34vw, 14rem);
+  height: clamp(10rem, 34vw, 14rem);
   flex: none;
 }
 .wait-gauge-svg {
@@ -324,12 +385,13 @@ button:hover { background: #3a84ec; }
 .wait-track,
 .wait-progress {
   fill: none;
-  stroke-width: 10;
+  stroke-width: 12;
   stroke-linecap: round;
 }
-.wait-track { stroke: rgba(255, 255, 255, 0.25); }
+.wait-track { stroke: rgba(255, 255, 255, 0.18); }
 .wait-progress {
-  stroke: #ffffff;
+  /* barber-pole striped ring (red / white / blue diagonal stripes) */
+  stroke: url(#barber-pole);
   /* circumference of r=52 is 2*pi*52 ~= 326.7; show --pct% of it */
   stroke-dasharray: 326.7;
   stroke-dashoffset: calc(326.7 - (326.7 * var(--pct, 0) / 100));
@@ -356,15 +418,15 @@ button:hover { background: #3a84ec; }
   width: 100%;
   margin-top: 0.9rem;
   padding: 0.7rem 1rem;
-  border: 2px solid #5aa9ff;
-  border-radius: 0.55rem;
+  border: 2px solid var(--color-link);
+  border-radius: var(--radius-control);
   background: transparent;
-  color: #5aa9ff;
+  color: var(--color-link);
   font-weight: 650;
   text-align: center;
   text-decoration: none;
 }
-.secondary-button:hover { background: #5aa9ff; color: #0a1b33; }
+.secondary-button:hover { background: var(--color-link); color: var(--color-brand-navy); }
 
 /* Brand wordmark */
 
@@ -393,6 +455,10 @@ button:hover { background: #3a84ec; }
   flex: 1 1 auto;
   min-width: 6rem;
   min-height: 3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   border-radius: 0.5rem;
   border: 0;
   font-weight: 700;
@@ -400,9 +466,20 @@ button:hover { background: #3a84ec; }
   cursor: default;
   box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.3);
 }
-.pay-cash { background: #2e7d32; }      /* cash green */
-.pay-cashapp { background: #00c244; }   /* Cash App green */
-.pay-zelle { background: #6d1ed4; }     /* Zelle purple */
+/* Icon sizing shared by the Apple logo (SVG) and the Cash App "$" glyph. */
+.pay-icon { width: 1.15rem; height: 1.15rem; flex: none; }
+.pay-icon-text { font-size: 1.25rem; line-height: 1; font-weight: 800; }
+
+.pay-cash { background: #000; }         /* Apple Pay — white logo on black */
+.pay-cashapp { background: #00c244; }   /* Cash App green, white $ */
+.pay-zelle { background: #fff; }        /* Zelle — purple logo sits on white */
+/* Zelle logo image: scaled to the button, kept crisp; the source PNG has a
+   white background, which blends into the white button. */
+.pay-zelle .pay-logo {
+  height: 1.4rem;
+  width: auto;
+  display: block;
+}
 .pay-button:hover { filter: brightness(1.08); }
 
 /* Barber pole sitting in the gap between the blue intro box and the join card */
@@ -411,3 +488,143 @@ button:hover { background: #3a84ec; }
   align-items: center;
   justify-content: center;
 }
+
+/* --- Ticket page: visibility of status --- */
+/* Loud, unmissable "you're up next" banner. Pairs a green fill with an icon
+   and text in the markup, so the meaning never rests on color alone. */
+.status-next {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.7rem;
+  background: var(--color-success);
+  border: 1px solid var(--color-success-border);
+  color: var(--on-success);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+/* Estimated-wait line sits just under the position so the number has meaning. */
+.wait-estimate { margin: 0.35rem 0 1.25rem; font-size: 1.05rem; }
+.wait-estimate strong { color: #e7ecef; }
+/* Live-status footer: quiet line confirming the page is current. */
+.live-status { font-size: 0.85rem; margin-top: 1.5rem; }
+
+/* Small helper text shown under a form field (e.g. the phone-number hint). */
+.field-hint { display: block; margin-top: 0.35rem; font-size: 0.85rem; }
+
+/* --- Inline field errors (join form) --- */
+/* Error shown directly under the field that failed, so the fix is obvious
+   without scrolling back to a top banner — especially on mobile. */
+.field-error {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-error);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+input[aria-invalid="true"] { border-color: var(--color-error); }
+
+/* --- Barber dashboard: clear hierarchy + primary action --- */
+.queue-count { font-size: 1.1rem; margin: var(--space-4) 0 var(--space-3); }
+
+/* Typographic hierarchy per row: position biggest, name medium, meta quiet. */
+.dashboard-queue .queue-entry { align-items: center; }
+.dashboard-queue .entry-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.dashboard-queue .entry-text { display: block; min-width: 0; }
+.dashboard-queue .client-name { font-size: 1.2rem; font-weight: 750; display: block; }
+.dashboard-queue .entry-meta { display: block; font-size: 0.85rem; margin-top: 0.1rem; }
+.dashboard-queue .position { font-size: 1.6rem; font-weight: 800; }
+
+/* "Now serving" — the top row is who the barber acts on, so make it primary:
+   brighter card, a label, and a bigger finish button. The rest recede. */
+.dashboard-queue li.serving {
+  background: var(--color-highlight);
+  border-radius: var(--radius-surface);
+  border-bottom: 0;
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.serving-label {
+  display: inline-block;
+  margin-bottom: 0.15rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius-chip);
+  background: var(--color-success);
+  color: var(--on-success);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Finish button: consistent size/placement so the barber's thumb always lands
+   in the same spot. The top ("now serving") one is the big primary target. */
+.complete-button {
+  flex: none;
+  min-height: 2.75rem;
+  white-space: nowrap;
+  background: var(--border);
+  border: 1px solid var(--border-strong);
+}
+.complete-button:hover { background: var(--border-strong); }
+.complete-primary {
+  min-height: 3.25rem;
+  padding-inline: 1.4rem;
+  font-size: 1.05rem;
+  background: var(--color-primary);
+  border: 0;
+}
+.complete-primary:hover { background: var(--color-primary-hover); }
+
+/* Undo bar: brief recovery affordance after a completion. */
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+  padding: 0.7rem var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-caution-bg);
+  border: 1px solid var(--color-caution-border);
+}
+.undo-button {
+  min-height: auto;
+  padding: 0.3rem 0.8rem;
+  background: var(--color-caution);
+}
+.undo-button:hover { background: var(--color-caution-hover); }
+
+/* Warmer empty state than a bare line of text. */
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+}
+.empty-pole { font-size: 2.5rem; opacity: 0.8; }
+
+/* --- Barber sign-up form --- */
+/* Grouped sections (Account / Link / Payments) so the longer form scans in
+   chunks instead of one undifferentiated column. */
+.form-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+.form-section legend {
+  padding: 0 var(--space-2);
+  font-weight: 750;
+  color: var(--color-accent-soft);
+}
+/* First label in a section shouldn't add extra top gap under the legend. */
+.form-section > label:first-of-type { margin-top: 0; }
+/* Prompt line above the "create account" / "back to sign in" link. */
+.signup-prompt { margin: var(--space-4) 0 var(--space-2); text-align: center; }

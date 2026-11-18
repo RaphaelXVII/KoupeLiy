@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ t.queue_now }}{% endblock %}
+{# Live view so walk-ins see the line move without refreshing. #}
+{% block head %}
+  <meta http-equiv="refresh" content="20">
+{% endblock %}
 {% block content %}
   <section class="card queue-page pop pop-3">
     <h1>{{ t.queue_now }}</h1>
@@ -29,6 +33,7 @@
     {% else %}
       <p class="muted">{{ t.empty }}</p>
     {% endif %}
+    <p class="live-status muted">{{ t.updated }} {{ updated_at }} · {{ t.auto_update }}</p>
     <a class="secondary-button" href="{{ url_for('join', lang=g.lang) }}">{{ t.join }}</a>
   </section>
 {% endblock %}

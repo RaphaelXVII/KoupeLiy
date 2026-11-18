@@ -1,34 +1,72 @@
 {% extends "base.html" %}
 {% block title %}{{ t.barber }}{% endblock %}
+{# Live dashboard: keep the barber's view current without manual refresh. #}
+{% block head %}
+  <meta http-equiv="refresh" content="20">
+{% endblock %}
 {% block content %}
-  <section class="card pop pop-3">
-    <h1>{{ t.barber }}</h1>
+  <section class="card">
     <div class="queue-header">
-      <h2>{{ t.queue }} ({{ entries | length }})</h2>
+      <h1>{{ t.barber }}</h1>
       <div class="queue-header-actions">
         <a href="{{ url_for('barber', lang=g.lang) }}">{{ t.refresh_queue }}</a>
       </div>
     </div>
+
+    {# Undo prompt: brief recovery window after a completion, in case of a
+       mis-tap. Shown only while the last completion is still today and done. #}
+    {% if undo_entry %}
+      <div class="undo-bar" role="status">
+        <span>{{ t.undone_prompt }} <strong>{{ undo_entry.name }}</strong></span>
+        <form method="post" action="{{ url_for('undo_complete', token=undo_entry.token, lang=g.lang) }}">
+          <button type="submit" class="undo-button">↩ {{ t.undo }}</button>
+        </form>
+      </div>
+    {% endif %}
+
+    <h2 class="queue-count">{{ t.queue }} ({{ entries | length }})</h2>
+
     {% if entries %}
-      <ol class="queue">
+      <ol class="queue dashboard-queue">
         {% for entry in entries %}
-          <li style="--row: {{ loop.index0 }}">
+          {# The first person is who the barber acts on almost every time, so
+             give them a distinct "Now serving" treatment and make the rest
+             recede as "up next". #}
+          <li style="--row: {{ loop.index0 }}"{% if loop.first %} class="serving"{% endif %}>
             <div class="queue-entry">
-              <div>
+              <div class="entry-main">
                 <span class="position">{{ loop.index | ordinal }}</span>
                 <span class="dot" style="background: {{ entry.token | dotcolor }}" aria-hidden="true"></span>
-                <strong class="client-name">{{ entry.name }}</strong><br>
-                <span class="muted">{{ entry.service if entry.service else t.no_request }}</span>
+                <span class="entry-text">
+                  {% if loop.first %}
+                    <span class="serving-label">{{ t.now_serving }}</span>
+                  {% endif %}
+                  <strong class="client-name">{{ entry.name }}</strong>
+                  <span class="entry-meta muted">
+                    {{ entry.service if entry.service else t.no_request }}
+                    {% if entry.phone %}
+                      · <a class="phone-link" href="tel:{{ entry.phone }}">📞 {{ entry.phone }}</a>
+                    {% endif %}
+                    · {{ t.joined_at }} {{ entry.created_at | clocktime }}
+                  </span>
+                </span>
               </div>
               <form method="post" action="{{ url_for('complete', token=entry.token, lang=g.lang) }}">
-                <button type="submit">{{ t.complete }}</button>
+                <button type="submit" class="complete-button{% if loop.first %} complete-primary{% endif %}">
+                  {% if loop.first %}{{ t.complete_this }}{% else %}{{ t.complete }}{% endif %}
+                </button>
               </form>
             </div>
           </li>
         {% endfor %}
       </ol>
     {% else %}
-      <p class="muted">{{ t.empty }}</p>
+      <div class="empty-state">
+        <span class="empty-pole" aria-hidden="true">💈</span>
+        <p class="muted">{{ t.empty_barber }}</p>
+      </div>
     {% endif %}
+
+    <p class="live-status muted">{{ t.updated }} {{ updated_at }} · {{ t.auto_update }}</p>
   </section>
 {% endblock %}

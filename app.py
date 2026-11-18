@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 import os
 import sqlite3
@@ -36,11 +37,48 @@ SERVICES = ("haircut", "beard", "combo")
 # estimate the queue wait time shown on the home page gauge.
 MINUTES_PER_CLIENT = 27
 
+# Timestamps are stored as "YYYY-MM-DD HH:MM:SS" in the shop's local time. A
+# single-location barbershop runs on wall-clock time, so the "today's line"
+# boundary and the "joined at" display both use local time rather than UTC.
+TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def now_local():
+    """Current local wall-clock time, truncated to whole seconds."""
+    return datetime.now().replace(microsecond=0)
+
+
+def today_str():
+    """Today's local date as 'YYYY-MM-DD', used to scope the active queue."""
+    return now_local().strftime("%Y-%m-%d")
+
+
+def normalize_us_phone(raw):
+    """Normalize user input to a 10-digit US phone as 'XXX-XXX-XXXX'.
+
+    Strips everything but digits, tolerates a leading country code '1'
+    (so '1-555-123-4567' works), and returns the dash-formatted string.
+    Returns None if the result isn't a valid 10-digit US number, which the
+    caller treats as a validation error. Storing one canonical format also
+    makes the per-phone duplicate check reliable regardless of how the
+    customer typed it.
+    """
+    import re
+
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) != 10:
+        return None
+    return f"{digits[0:3]}-{digits[3:6]}-{digits[6:10]}"
+
 
 def waiting_count():
-    """Return how many customers are currently waiting (not yet completed)."""
+    """Count customers still waiting in *today's* line (not yet completed)."""
     return database().execute(
-        "SELECT COUNT(*) FROM tickets WHERE completed = 0"
+        "SELECT COUNT(*) FROM tickets "
+        "WHERE completed = 0 AND date(created_at) = ?",
+        (today_str(),),
     ).fetchone()[0]
 
 
@@ -95,6 +133,20 @@ def dotcolor(value):
     return f"hsl({hue}, 70%, 55%)"
 
 
+@app.template_filter("clocktime")
+def clocktime(value):
+    """Jinja filter: format a stored 'YYYY-MM-DD HH:MM:SS' timestamp as a
+    short local clock time like '2:14 PM'. Falls back to the raw value if it
+    can't be parsed (e.g. a backfilled row with an unexpected format)."""
+    if not value:
+        return ""
+    try:
+        parsed = datetime.strptime(str(value), TIMESTAMP_FORMAT)
+    except (ValueError, TypeError):
+        return str(value)
+    return parsed.strftime("%-I:%M %p")
+
+
 def database():
     """Return the request-scoped SQLite connection, creating it on first use.
 
@@ -114,9 +166,26 @@ def database():
                 token TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 service TEXT NOT NULL,
+                phone TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
                 completed INTEGER NOT NULL DEFAULT 0
             )
         """)
+        # Lightweight migrations for databases created by earlier versions.
+        # Each added column is backfilled with a sensible default so existing
+        # rows and in-flight queues keep working.
+        columns = [row["name"] for row in g.db.execute("PRAGMA table_info(tickets)")]
+        if "phone" not in columns:
+            g.db.execute("ALTER TABLE tickets ADD COLUMN phone TEXT NOT NULL DEFAULT ''")
+        if "created_at" not in columns:
+            # Can't use a non-constant default in ALTER TABLE, so add the column
+            # empty, then stamp existing rows with the current local time.
+            g.db.execute("ALTER TABLE tickets ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
+            g.db.execute(
+                "UPDATE tickets SET created_at = datetime('now', 'localtime') "
+                "WHERE created_at = ''"
+            )
+            g.db.commit()
     return g.db
 
 
@@ -189,19 +258,66 @@ def join():
         )
 
     name = request.form.get("name", "").strip()
+    # Phone number so the barber can text the customer when it's their turn.
+    # Required; normalized to a canonical US 'XXX-XXX-XXXX' format so the stored
+    # value is consistent and the per-phone duplicate check is reliable.
+    phone_raw = request.form.get("phone", "").strip()[:30]
+    phone = normalize_us_phone(phone_raw)
     # The optional "Haircut request" note is stored in the existing `service`
     # column. It may be empty — customers can join without specifying anything.
     note = request.form.get("note", "").strip()[:300]
-    if not 1 <= len(name) <= 60:
-        return page("join.html", services=SERVICES, name=name, note=note, error=True), 400
+    if not 1 <= len(name) <= 60 or phone is None:
+        count = waiting_count()
+        return page(
+            "join.html",
+            services=SERVICES,
+            name=name,
+            phone=phone_raw,
+            note=note,
+            waiting=count,
+            wait_minutes=count * MINUTES_PER_CLIENT,
+            per_client=MINUTES_PER_CLIENT,
+            error=True,
+        ), 400
+
+    db = database()
+
+    # Repeat-join guard #1 (cookie/session): if this browser already created a
+    # ticket today that is still waiting, send them back to it instead of
+    # making a duplicate. The token is kept in the signed session cookie.
+    existing_token = session.get("ticket")
+    if existing_token:
+        active = db.execute(
+            "SELECT token FROM tickets "
+            "WHERE token = ? AND completed = 0 AND date(created_at) = ?",
+            (existing_token, today_str()),
+        ).fetchone()
+        if active:
+            return redirect(url_for("ticket", token=existing_token, lang=g.lang), code=303)
+
+    # Repeat-join guard #2 (phone): block a second active ticket in today's
+    # line from the same phone number, even from a different browser. Reuse the
+    # existing waiting ticket if one is found.
+    duplicate = db.execute(
+        "SELECT token FROM tickets "
+        "WHERE phone = ? AND completed = 0 AND date(created_at) = ? "
+        "ORDER BY id LIMIT 1",
+        (phone, today_str()),
+    ).fetchone()
+    if duplicate:
+        session["ticket"] = duplicate["token"]
+        return redirect(url_for("ticket", token=duplicate["token"], lang=g.lang), code=303)
 
     token = uuid4().hex
-    db = database()
+    created_at = now_local().strftime(TIMESTAMP_FORMAT)
     with db:
         db.execute(
-            "INSERT INTO tickets (token, name, service) VALUES (?, ?, ?)",
-            (token, name, note),
+            "INSERT INTO tickets (token, name, service, phone, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (token, name, note, phone, created_at),
         )
+    # Remember this ticket in the session so refreshes/resubmits don't pile up.
+    session["ticket"] = token
     return redirect(url_for("ticket", token=token, lang=g.lang), code=303)
 
 
@@ -220,22 +336,24 @@ def ticket(token):
     template can render a stable colored dot.
     """
     db = database()
+    today = today_str()
     entry = db.execute("""
-        SELECT id, name, service, completed,
+        SELECT id, name, service, created_at, completed,
             (SELECT COUNT(*) FROM tickets AS earlier
-             WHERE earlier.id < current.id AND earlier.completed = 0) AS ahead
+             WHERE earlier.id < current.id AND earlier.completed = 0
+               AND date(earlier.created_at) = ?) AS ahead
         FROM tickets AS current
         WHERE token = ?
-    """, (token,)).fetchone()
+    """, (today, token)).fetchone()
     if entry is None:
         abort(404)
 
-    # Full waiting line, in order. Build a privacy-safe view: keep the real
-    # name only for this viewer's row, censor all others before sending.
+    # Full waiting line for today, in order. Build a privacy-safe view: keep the
+    # real name only for this viewer's row, censor all others before sending.
     rows = db.execute("""
         SELECT id, token, name FROM tickets
-        WHERE completed = 0 ORDER BY id
-    """).fetchall()
+        WHERE completed = 0 AND date(created_at) = ? ORDER BY id
+    """, (today,)).fetchall()
     queue = []
     for position, row in enumerate(rows, start=1):
         is_me = row["id"] == entry["id"]
@@ -245,7 +363,19 @@ def ticket(token):
             "is_me": is_me,
             "name": row["name"] if is_me else None,
         })
-    return page("ticket.html", entry=entry, queue=queue)
+
+    # Visibility of status: give the customer a concrete wait estimate derived
+    # from how many people are ahead of them, and a timestamp so they can see
+    # the page is live. `ahead` is 0 when they're next.
+    wait_minutes = entry["ahead"] * MINUTES_PER_CLIENT
+    updated_at = now_local().strftime("%-I:%M %p")
+    return page(
+        "ticket.html",
+        entry=entry,
+        queue=queue,
+        wait_minutes=wait_minutes,
+        updated_at=updated_at,
+    )
 
 
 @app.get("/queue")
@@ -259,8 +389,9 @@ def public_queue():
     """
     db = database()
     rows = db.execute("""
-        SELECT token FROM tickets WHERE completed = 0 ORDER BY id
-    """).fetchall()
+        SELECT token FROM tickets
+        WHERE completed = 0 AND date(created_at) = ? ORDER BY id
+    """, (today_str(),)).fetchall()
     queue = [
         {"token": row["token"], "position": position}
         for position, row in enumerate(rows, start=1)
@@ -271,6 +402,7 @@ def public_queue():
         queue=queue,
         waiting=count,
         wait_minutes=count * MINUTES_PER_CLIENT,
+        updated_at=now_local().strftime("%-I:%M %p"),
     )
 
 
@@ -298,6 +430,38 @@ def login():
     return page("login.html")
 
 
+@app.route("/barber/signup", methods=["GET", "POST"])
+def signup():
+    """Barber account sign-up.
+
+    FRONT-END SHELL ONLY — this page collects the fields a barber account will
+    need (credentials, their public shop link/slug, and optional payment
+    handles), but it does NOT create accounts yet. The real backend (a barbers
+    table, password hashing, email verification, sessions scoped per barber)
+    is intentionally deferred; the plan is to build it on a managed auth +
+    Postgres service (e.g. Supabase) rather than hand-rolled auth.
+
+    GET  -> show the sign-up form.
+    POST -> re-render with a "coming soon" notice, preserving what was typed so
+            nothing a barber enters is lost. No data is stored.
+    """
+    if session.get("barber"):
+        return redirect(url_for("barber", lang=g.lang), code=303)
+
+    if request.method == "POST":
+        # Keep the entered values so the form repopulates; nothing is persisted.
+        form = {
+            key: request.form.get(key, "")
+            for key in (
+                "full_name", "email", "display_name", "slug",
+                "cashapp_tag", "zelle_handle", "applepay_phone",
+            )
+        }
+        return page("signup.html", form=form, coming_soon=True)
+
+    return page("signup.html", form={})
+
+
 @app.post("/barber/logout")
 def logout():
     """Log the barber out by clearing the session flag, then go to login."""
@@ -315,10 +479,30 @@ def barber():
     the template to render the queue.
     """
     entries = database().execute("""
-        SELECT token, name, service
-        FROM tickets WHERE completed = 0 ORDER BY id
-    """).fetchall()
-    return page("barber.html", entries=entries)
+        SELECT token, name, service, phone, created_at
+        FROM tickets WHERE completed = 0 AND date(created_at) = ? ORDER BY id
+    """, (today_str(),)).fetchall()
+
+    # Offer an "undo" for the most recent completion, but only while it's still
+    # from today and still marked done (so a stale session token is ignored).
+    undo_entry = None
+    last_token = session.get("last_completed")
+    if last_token:
+        undo_entry = database().execute(
+            "SELECT token, name FROM tickets "
+            "WHERE token = ? AND completed = 1 AND date(created_at) = ?",
+            (last_token, today_str()),
+        ).fetchone()
+        if undo_entry is None:
+            session.pop("last_completed", None)
+
+    updated_at = now_local().strftime("%-I:%M %p")
+    return page(
+        "barber.html",
+        entries=entries,
+        undo_entry=undo_entry,
+        updated_at=updated_at,
+    )
 
 
 @app.post("/barber/complete/<token>")
@@ -326,14 +510,34 @@ def barber():
 def complete(token):
     """Mark a ticket as completed, then return to the barber dashboard.
 
-    Protected by @login_required. Triggered when the barber presses "complete"
-    on a customer. Flips the ticket's `completed` flag to 1 (which removes it
-    from the waiting queue) and redirects back to /barber (303 to avoid
-    resubmitting on refresh).
+    Protected by @login_required. Triggered when the barber presses the finish
+    button on a customer. Flips the ticket's `completed` flag to 1 (which
+    removes it from the waiting queue) and remembers the token so the dashboard
+    can offer a brief "undo" in case of a mis-tap. Redirects back to /barber
+    (303 to avoid resubmitting on refresh).
     """
     db = database()
     with db:
         db.execute("UPDATE tickets SET completed = 1 WHERE token = ?", (token,))
+    # Remember the last completion so the dashboard can show an undo prompt.
+    session["last_completed"] = token
+    return redirect(url_for("barber", lang=g.lang), code=303)
+
+
+@app.post("/barber/undo/<token>")
+@login_required
+def undo_complete(token):
+    """Reverse a completion (recover from a mis-tap), putting the customer back
+    in the waiting line. Only today's tickets are eligible so old history can't
+    be resurrected. Clears the undo prompt and returns to the dashboard."""
+    db = database()
+    with db:
+        db.execute(
+            "UPDATE tickets SET completed = 0 "
+            "WHERE token = ? AND date(created_at) = ?",
+            (token, today_str()),
+        )
+    session.pop("last_completed", None)
     return redirect(url_for("barber", lang=g.lang), code=303)
 
 

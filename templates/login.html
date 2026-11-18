@@ -10,5 +10,7 @@
       <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
       <button type="submit">{{ t.sign_in }}</button>
     </form>
+    <p class="signup-prompt muted">{{ t.no_account }}</p>
+    <a class="secondary-button" href="{{ url_for('signup', lang=g.lang) }}">{{ t.create_account }}</a>
   </section>
 {% endblock %}

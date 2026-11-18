@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ t.signup }}{% endblock %}
+{% block content %}
+  <section class="card ticket pop pop-3">
+    <h1>{{ t.signup }}</h1>
+    <p class="muted">{{ t.signup_hint }}</p>
+
+    {# Front-end shell: on submit we only show this notice. No account is
+       created yet — the backend (accounts DB + auth) is built later. #}
+    {% if coming_soon %}
+      <p class="status status-next" role="status">🚧 {{ t.signup_coming_soon }}</p>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('signup', lang=g.lang) }}">
+      <fieldset class="form-section">
+        <legend>{{ t.sec_account }}</legend>
+
+        <label for="full_name">{{ t.full_name }}</label>
+        <input id="full_name" name="full_name" value="{{ form.full_name | default('') }}"
+               autocomplete="name" maxlength="60" required>
+
+        <label for="email">{{ t.email }}</label>
+        <input id="email" name="email" type="email" value="{{ form.email | default('') }}"
+               autocomplete="email" maxlength="120" required>
+
+        <label for="password">{{ t.password }}</label>
+        <input id="password" name="password" type="password"
+               autocomplete="new-password" minlength="8" required>
+
+        <label for="confirm_password">{{ t.confirm_password }}</label>
+        <input id="confirm_password" name="confirm_password" type="password"
+               autocomplete="new-password" minlength="8" required>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>{{ t.sec_identity }}</legend>
+
+        <label for="display_name">{{ t.display_name }}</label>
+        <input id="display_name" name="display_name" value="{{ form.display_name | default('') }}"
+               maxlength="60" aria-describedby="display_name-hint" required>
+        <small id="display_name-hint" class="field-hint muted">{{ t.display_name_hint }}</small>
+
+        <label for="slug">{{ t.slug }}</label>
+        <input id="slug" name="slug" value="{{ form.slug | default('') }}"
+               pattern="[a-zA-Z0-9\-]+" maxlength="40"
+               placeholder="joes-barbershop" aria-describedby="slug-hint" required>
+        <small id="slug-hint" class="field-hint muted">{{ t.slug_hint }}</small>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>{{ t.sec_payments }}</legend>
+        <p class="field-hint muted">{{ t.payments_note }}</p>
+
+        <label for="cashapp_tag">{{ t.cashapp_tag }}</label>
+        <input id="cashapp_tag" name="cashapp_tag" value="{{ form.cashapp_tag | default('') }}"
+               maxlength="40" placeholder="$joethebarber" aria-describedby="cashapp-hint">
+        <small id="cashapp-hint" class="field-hint muted">{{ t.cashapp_hint }}</small>
+
+        <label for="zelle_handle">{{ t.zelle_handle }}</label>
+        <input id="zelle_handle" name="zelle_handle" value="{{ form.zelle_handle | default('') }}"
+               maxlength="120">
+
+        <label for="applepay_phone">{{ t.applepay_phone }}</label>
+        <input id="applepay_phone" name="applepay_phone" type="tel"
+               value="{{ form.applepay_phone | default('') }}"
+               inputmode="numeric" maxlength="12" placeholder="555-123-4567"
+               aria-describedby="applepay-hint">
+        <small id="applepay-hint" class="field-hint muted">{{ t.applepay_phone_hint }}</small>
+      </fieldset>
+
+      <button type="submit">{{ t.signup_submit }}</button>
+    </form>
+
+    <p class="signup-prompt muted">{{ t.have_account }}</p>
+    <a class="secondary-button" href="{{ url_for('login', lang=g.lang) }}">{{ t.back_to_login }}</a>
+  </section>
+{% endblock %}

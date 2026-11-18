@@ -1,4 +1,4 @@
-# KoupeLiy
+# Line-Up
 
 A local barbershop walk-in queue built with Flask, SQLite, and plain HTML/CSS.
 

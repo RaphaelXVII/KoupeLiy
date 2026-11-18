@@ -1,5 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ t.ticket }}{% endblock %}
+{# Visibility of status: only auto-refresh while the customer is still waiting.
+   A plain meta refresh needs no JavaScript and degrades gracefully. #}
+{% block head %}
+  {% if not entry.completed %}
+    <meta http-equiv="refresh" content="20">
+  {% endif %}
+{% endblock %}
 {% block content %}
   <section class="card ticket pop pop-3">
     <h1>{{ t.ticket }}</h1>
@@ -7,8 +14,27 @@
     {% if entry.completed %}
       <p class="status">{{ t.finished }}</p>
     {% else %}
-      <p class="status">{{ t.waiting if entry.ahead else t.next }}</p>
+      {% set wait_h = wait_minutes // 60 %}
+      {% set wait_m = wait_minutes % 60 %}
+      {% if entry.ahead == 0 %}
+        {# Loud, unmissable "you're next" state: color + icon + text, so it
+           doesn't rely on color alone. #}
+        <p class="status status-next" role="status">⭐ {{ t.next_now }}</p>
+      {% else %}
+        <p class="status">{{ t.waiting }}</p>
+      {% endif %}
+
       <p>{{ t.position }} <strong class="position">{{ (entry.ahead + 1) | ordinal }}</strong></p>
+
+      {# Give the position number meaning: show the estimated wait alongside it. #}
+      {% if entry.ahead == 0 %}
+        <p class="wait-estimate muted">{{ t.no_wait }}</p>
+      {% else %}
+        <p class="wait-estimate muted">
+          {{ t.est_wait }}:
+          <strong>{% if wait_h %}{{ wait_h }} {{ t.hours }} {% endif %}{{ wait_m }} {{ t.minutes }}</strong>
+        </p>
+      {% endif %}
 
       {% if queue %}
         <h2>{{ t.line }}</h2>
@@ -32,6 +58,11 @@
         </ol>
       {% endif %}
 
+      {# Live-status footer: timestamp proves the data is current, plus a
+         manual refresh for anyone who doesn't want to wait for the auto one. #}
+      <p class="live-status muted">
+        {{ t.updated }} {{ updated_at }} · {{ t.auto_update }}
+      </p>
       <a href="{{ url_for('ticket', token=request.view_args.token, lang=g.lang) }}">{{ t.refresh }}</a>
     {% endif %}
   </section>
