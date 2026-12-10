@@ -510,33 +510,6 @@ def signup():
     return page("signup.html", form={})
 
 
-@app.route("/barber/profile/name", methods=["GET", "POST"])
-@login_required
-def barber_profile_name():
-    """Let an existing barber supply the name older signups did not store."""
-    if session.get("barber_full_name"):
-        return redirect(url_for("barber", lang=g.lang), code=303)
-    if request.method == "GET":
-        return page("profile_name.html")
-
-    name = request.form.get("full_name", "").strip()
-    if not 1 <= len(name) <= 60:
-        return page("profile_name.html", error="name_invalid"), 400
-    project_url = os.getenv("SUPABASE_URL")
-    secret = os.getenv("SUPABASE_SECRET_KEY")
-    if not project_url or not secret:
-        return page("profile_name.html", error="name_unavailable"), 503
-    try:
-        admin = create_client(project_url, secret)
-        admin.auth.admin.update_user_by_id(
-            session["barber_id"], {"user_metadata": {"full_name": name}}
-        )
-    except (AuthApiError, AuthRetryableError):
-        return page("profile_name.html", error="name_unavailable"), 503
-    session["barber_full_name"] = name
-    return redirect(url_for("barber", lang=g.lang), code=303)
-
-
 @app.post("/barber/logout")
 def logout():
     """Log the barber out by clearing the session flag, then go to login."""
