@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 import os
+import re
 import sqlite3
 from uuid import uuid4
 
@@ -76,7 +77,6 @@ def normalize_us_phone(raw):
     makes the per-phone duplicate check reliable regardless of how the
     customer typed it.
     """
-    import re
 
     digits = re.sub(r"\D", "", raw or "")
     if len(digits) == 11 and digits.startswith("1"):
@@ -463,6 +463,11 @@ def signup():
                 "cashapp_tag", "zelle_handle", "applepay_phone",
             )
         }
+        # Normalize the username before checking it or refilling the form.
+        form["username"] = form["username"].strip().lower()
+        if not re.fullmatch(r"[a-z0-9_]{3,30}", form["username"]):
+            return page("signup.html", form=form, signup_error="invalid_username"), 400
+
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
 

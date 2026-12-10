@@ -24,8 +24,12 @@
         <input id="username" name="username" autocomplete="username"
                value="{{ form.username | default('') }}" autocapitalize="none" spellcheck="false"
                minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}"
-               aria-describedby="username-hint" required>
+               aria-describedby="username-hint{% if signup_error == 'invalid_username' %} username-error{% endif %}"
+               {% if signup_error == 'invalid_username' %}aria-invalid="true"{% endif %} required>
         <small id="username-hint" class="field-hint muted">{{ t.username_hint }}</small>
+        {% if signup_error == 'invalid_username' %}
+          <p id="username-error" class="error" role="alert">{{ t.invalid_username }}</p>
+        {% endif %}
 
         <label for="password">{{ t.password }}</label>
         <input id="password" name="password" type="password"
@@ -34,8 +38,8 @@
         <label for="confirm_password">{{ t.confirm_password }}</label>
         <input id="confirm_password" name="confirm_password" type="password"
                autocomplete="new-password" minlength="8" required
-               {% if signup_error %}aria-describedby="signup-password-error"{% endif %}>
-        {% if signup_error %}
+               {% if signup_error in ('password_too_short', 'password_mismatch') %}aria-describedby="signup-password-error"{% endif %}>
+        {% if signup_error in ('password_too_short', 'password_mismatch') %}
           <p id="signup-password-error" class="error" role="alert">{{ t[signup_error] }}</p>
         {% endif %}
       </fieldset>
