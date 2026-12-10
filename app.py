@@ -524,6 +524,28 @@ def complete(token):
     return redirect(url_for("barber", lang=g.lang), code=303)
 
 
+@app.post("/barber/clear")
+@login_required
+def clear_queue():
+    """Clear today's entire waiting line in one action.
+
+    Protected by @login_required. Marks every not-yet-completed ticket from
+    today as completed, which empties the dashboard queue. Scoped to today's
+    tickets so older history is untouched. Clears any pending single-ticket
+    undo prompt (it no longer makes sense once the whole line is cleared) and
+    returns to the dashboard (303 to avoid resubmitting on refresh).
+    """
+    db = database()
+    with db:
+        db.execute(
+            "UPDATE tickets SET completed = 1 "
+            "WHERE completed = 0 AND date(created_at) = ?",
+            (today_str(),),
+        )
+    session.pop("last_completed", None)
+    return redirect(url_for("barber", lang=g.lang), code=303)
+
+
 @app.post("/barber/undo/<token>")
 @login_required
 def undo_complete(token):

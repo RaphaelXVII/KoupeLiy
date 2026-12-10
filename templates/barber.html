@@ -10,6 +10,13 @@
       <h1>{{ t.barber }}</h1>
       <div class="queue-header-actions">
         <a href="{{ url_for('barber', lang=g.lang) }}">{{ t.refresh_queue }}</a>
+        {% if entries %}
+          <form method="post" action="{{ url_for('clear_queue', lang=g.lang) }}"
+                data-confirm="{{ t.clear_queue_confirm }}"
+                onsubmit="return window.confirm(this.dataset.confirm)">
+            <button type="submit" class="link-button">{{ t.clear_queue }}</button>
+          </form>
+        {% endif %}
       </div>
     </div>
 

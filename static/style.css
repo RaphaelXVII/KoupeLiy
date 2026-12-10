@@ -276,8 +276,10 @@ button:hover { background: var(--color-primary-hover); }
   .pop { opacity: 1; animation: none; }
 }
 
-/* Dashboard header actions: refresh link + a link-styled sign-out button */
-.queue-header-actions { display: flex; align-items: center; gap: 1rem; }
+/* Keep dashboard actions together and let them wrap on narrow screens. */
+.queue-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.queue-header-actions form { margin: 0; }
+.queue-header-actions .link-button { font: inherit; }
 .link-button {
   background: none;
   border: 0;
