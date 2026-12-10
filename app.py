@@ -466,7 +466,7 @@ def signup():
         form = {
             key: request.form.get(key, "")
             for key in (
-                "full_name", "email", "display_name", "slug",
+                "full_name", "display_name", "slug",
                 "cashapp_tag", "zelle_handle", "applepay_phone",
             )
         }

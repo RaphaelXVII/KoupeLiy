@@ -19,10 +19,6 @@
         <input id="full_name" name="full_name" value="{{ form.full_name | default('') }}"
                autocomplete="name" maxlength="60" required>
 
-        <label for="email">{{ t.email }}</label>
-        <input id="email" name="email" type="email" value="{{ form.email | default('') }}"
-               autocomplete="email" maxlength="120" required>
-
         <label for="password">{{ t.password }}</label>
         <input id="password" name="password" type="password"
                autocomplete="new-password" minlength="8" required>
