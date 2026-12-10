@@ -7,9 +7,22 @@ from uuid import uuid4
 from flask import (
     Flask, abort, flash, g, redirect, render_template, request, session, url_for
 )
+from dotenv import load_dotenv
+from supabase import Client, create_client
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from translations import LANGUAGES, MESSAGES
+
+load_dotenv()
+
+
+def supabase_client() -> Client:
+    """Create a fresh client for a Supabase request."""
+    return create_client(
+        os.environ["SUPABASE_URL"],
+        os.environ["SUPABASE_PUBLISHABLE_KEY"],
+    )
+
 
 # Create the Flask application and configure where the SQLite file lives and
 # how large an incoming request body is allowed to be (a small limit here since
