@@ -442,8 +442,6 @@ def login():
     if not result.user or (result.user.app_metadata or {}).get("barber_username") != username:
         return page("login.html", error="login_error", username=username), 401
 
-    full_name = (result.user.user_metadata or {}).get("full_name")
-    session["barber_full_name"] = full_name.strip()[:60] if isinstance(full_name, str) else ""
     session["barber_username"] = username
     session["barber_id"] = result.user.id
     return redirect(url_for("barber", lang=g.lang), code=303)
@@ -513,7 +511,6 @@ def signup():
 @app.post("/barber/logout")
 def logout():
     """Log the barber out by clearing the session flag, then go to login."""
-    session.pop("barber_full_name", None)
     session.pop("barber_username", None)
     session.pop("barber_id", None)
     session.pop("last_completed", None)

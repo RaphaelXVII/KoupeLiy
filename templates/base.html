@@ -13,7 +13,7 @@
     <a class="brand" href="{{ url_for('join', lang=g.lang) }}">Line<span>-Up</span></a>
     {% if session.barber_id %}
       <a class="header-welcome" href="{{ url_for('barber', lang=g.lang) }}">
-        {{ t.barber_welcome.format(name=session.barber_full_name.split()[0]) if session.barber_full_name else t.barber_welcome_generic }}
+        {{ t.barber_welcome.format(name=session.barber_username) if session.barber_username else t.barber_welcome_generic }}
       </a>
     {% endif %}
     <div class="header-actions">
