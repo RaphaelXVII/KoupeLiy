@@ -21,6 +21,10 @@
       </div>
     </div>
 
+    {% if not session.barber_full_name %}
+      <p><a href="{{ url_for('barber_profile_name', lang=g.lang) }}">{{ t.add_name }}</a></p>
+    {% endif %}
+
     {# Undo prompt: brief recovery window after a completion, in case of a
        mis-tap. Shown only while the last completion is still today and done. #}
     {% if undo_entry %}
