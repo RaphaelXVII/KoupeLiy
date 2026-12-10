@@ -1,16 +1,14 @@
 from datetime import datetime
 from pathlib import Path
 import os
-import re
 import sqlite3
 from uuid import uuid4
-
+import re
 from flask import (
     Flask, abort, flash, g, redirect, render_template, request, session, url_for
 )
 from dotenv import load_dotenv
-from supabase import Client, create_client
-from werkzeug.security import check_password_hash, generate_password_hash
+from supabase import AuthApiError, AuthRetryableError, Client, create_client
 
 from translations import LANGUAGES, MESSAGES
 
@@ -35,14 +33,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4096
 # Secret key signs the session cookie that remembers a logged-in barber.
 # Set FLASK_SECRET_KEY in the environment for production; the fallback is only
 # meant for local development.
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-insecure-key-change-me")
-
-# The barber signs in with a single shared password. We store only its hash,
-# read from the BARBER_PASSWORD_HASH environment variable. If that isn't set we
-# fall back to a dev password ("barber") so the app still runs locally.
-BARBER_PASSWORD_HASH = os.environ.get(
-    "BARBER_PASSWORD_HASH", generate_password_hash("barber")
-)
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32)
 
 # The services a customer is allowed to pick. Used to validate form input.
 SERVICES = ("haircut", "beard", "combo")
@@ -107,7 +98,7 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         """Check the session before passing the request to the protected view."""
-        if not session.get("barber"):
+        if not session.get("barber_id"):
             return redirect(url_for("login", next=request.path, lang=g.lang))
         return view(*args, **kwargs)
 
@@ -422,26 +413,40 @@ def public_queue():
 
 @app.route("/barber/login", methods=["GET", "POST"])
 def login():
-    """Barber login page.
-
-    GET  -> show the password form.
-    POST -> check the submitted password against the stored hash. On success,
-            mark the session as logged in and redirect to the dashboard (or to
-            the `next` page they were trying to reach). On failure, re-render
-            the form with an error and a 401 status.
-    """
-    if session.get("barber"):
+    """Verify a barber's username and password and remember their Auth ID."""
+    if session.get("barber_id"):
         return redirect(url_for("barber", lang=g.lang), code=303)
 
-    if request.method == "POST":
-        password = request.form.get("password", "")
-        if check_password_hash(BARBER_PASSWORD_HASH, password):
-            session["barber"] = True
-            target = request.args.get("next") or url_for("barber", lang=g.lang)
-            return redirect(target, code=303)
-        return page("login.html", error=True), 401
+    if request.method == "GET":
+        return page("login.html")
 
-    return page("login.html")
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+    if not re.fullmatch(r"[a-z0-9_]{3,30}", username) or not password:
+        return page("login.html", error="login_error", username=username), 401
+
+    auth_domain = os.getenv("BARBER_AUTH_DOMAIN")
+    if not all((auth_domain, os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_PUBLISHABLE_KEY"))):
+        return page("login.html", error="login_unavailable", username=username), 503
+
+    try:
+        result = supabase_client().auth.sign_in_with_password({
+            "email": f"{username}@{auth_domain}",
+            "password": password,
+        })
+    except AuthRetryableError:
+        return page("login.html", error="login_unavailable", username=username), 503
+    except AuthApiError:
+        return page("login.html", error="login_error", username=username), 401
+
+    if not result.user or (result.user.app_metadata or {}).get("barber_username") != username:
+        return page("login.html", error="login_error", username=username), 401
+
+    full_name = (result.user.user_metadata or {}).get("full_name")
+    session["barber_full_name"] = full_name.strip()[:60] if isinstance(full_name, str) else ""
+    session["barber_username"] = username
+    session["barber_id"] = result.user.id
+    return redirect(url_for("barber", lang=g.lang), code=303)
 
 
 @app.route("/barber/signup", methods=["GET", "POST"])
@@ -451,7 +456,7 @@ def signup():
     Invalid submissions return status 400 and refill the non-password fields.
     Valid submissions show the preview notice. Account creation is still pending.
     """
-    if session.get("barber"):
+    if session.get("barber_id"):
         return redirect(url_for("barber", lang=g.lang), code=303)
 
     if request.method == "POST":
@@ -460,7 +465,7 @@ def signup():
             key: request.form.get(key, "")
             for key in (
                 "full_name","username", "display_name", "slug",
-                "cashapp_tag", "zelle_handle", "applepay_phone",
+                "business_phone", "show_business_phone", "cashapp_tag", "zelle_handle",
             )
         }
         # Normalize the username before checking it or refilling the form.
@@ -475,7 +480,32 @@ def signup():
             return page("signup.html", form=form, signup_error="password_too_short"), 400
         if password != confirm_password:
             return page("signup.html", form=form, signup_error="password_mismatch"), 400
-        return page("signup.html", form=form, coming_soon=True)
+        username = form["username"]
+        project_url = os.getenv("SUPABASE_URL")
+        secret_key = os.getenv("SUPABASE_SECRET_KEY")
+        auth_domain = os.getenv("BARBER_AUTH_DOMAIN")
+        if not all((project_url, secret_key, auth_domain)):
+            app.logger.error("Barber signup configuration is incomplete.")
+            return page("signup.html", form=form, account_error="Signup is temporarily unavailable."), 503
+
+        admin = create_client(project_url, secret_key)
+
+        try:
+            admin.auth.admin.create_user({
+                "email": f"{username}@{auth_domain}",
+                "password": password,
+                "email_confirm": True,
+                "user_metadata": {"full_name": form["full_name"].strip()[:60]},
+                "app_metadata": {"barber_username": username},
+            })
+        except AuthApiError:
+            return page(
+                "signup.html",
+                form=form,
+                account_error="Could not create this account. Try again or choose another username.",
+            ), 400
+
+        return redirect(url_for("login", lang=g.lang), code=303)
 
     return page("signup.html", form={})
 
@@ -483,7 +513,10 @@ def signup():
 @app.post("/barber/logout")
 def logout():
     """Log the barber out by clearing the session flag, then go to login."""
-    session.pop("barber", None)
+    session.pop("barber_full_name", None)
+    session.pop("barber_username", None)
+    session.pop("barber_id", None)
+    session.pop("last_completed", None)
     return redirect(url_for("login", lang=g.lang), code=303)
 
 

@@ -10,7 +10,9 @@
     {% if coming_soon %}
       <p class="status status-next" role="status">🚧 {{ t.signup_coming_soon }}</p>
     {% endif %}
-
+    {% if account_error %}
+  <p class="error" role="alert">{{ account_error }}</p>
+{% endif %}
     <form method="post" action="{{ url_for('signup', lang=g.lang) }}">
       {# Collect the name and credentials, and display password validation errors. #}
       <fieldset class="form-section">
@@ -53,6 +55,17 @@
                maxlength="60" aria-describedby="display_name-hint" required>
         <small id="display_name-hint" class="field-hint muted">{{ t.display_name_hint }}</small>
 
+        <label for="business_phone">{{ t.business_phone }}</label>
+        <input id="business_phone" name="business_phone" type="tel"
+               value="{{ form.business_phone | default('') }}"
+               autocomplete="tel" maxlength="30">
+
+        <label class="signup-checkbox">
+          <input type="checkbox" name="show_business_phone" value="1"
+                 {% if form.show_business_phone == '1' %}checked{% endif %}>
+          {{ t.show_business_phone }}
+        </label>
+
         <label for="slug">{{ t.slug }}</label>
         <input id="slug" name="slug" value="{{ form.slug | default('') }}"
                pattern="[a-zA-Z0-9\-]+" maxlength="40"
@@ -63,8 +76,6 @@
       {# Collect optional payment details for the barber profile. #}
       <fieldset class="form-section">
         <legend>{{ t.sec_payments }}</legend>
-        <p class="field-hint muted">{{ t.payments_note }}</p>
-
         <label for="cashapp_tag">{{ t.cashapp_tag }}</label>
         <input id="cashapp_tag" name="cashapp_tag" value="{{ form.cashapp_tag | default('') }}"
                maxlength="40" placeholder="$joethebarber" aria-describedby="cashapp-hint">
@@ -72,14 +83,10 @@
 
         <label for="zelle_handle">{{ t.zelle_handle }}</label>
         <input id="zelle_handle" name="zelle_handle" value="{{ form.zelle_handle | default('') }}"
-               maxlength="120">
+               maxlength="120" aria-describedby="zelle-hint">
+        <small id="zelle-hint" class="field-hint muted">{{ t.zelle_hint }}</small>
 
-        <label for="applepay_phone">{{ t.applepay_phone }}</label>
-        <input id="applepay_phone" name="applepay_phone" type="tel"
-               value="{{ form.applepay_phone | default('') }}"
-               inputmode="numeric" maxlength="12" placeholder="555-123-4567"
-               aria-describedby="applepay-hint">
-        <small id="applepay-hint" class="field-hint muted">{{ t.applepay_phone_hint }}</small>
+        <p class="field-hint muted">{{ t.applepay_setup_hint }}</p>
       </fieldset>
 
       <button type="submit">{{ t.signup_submit }}</button>
