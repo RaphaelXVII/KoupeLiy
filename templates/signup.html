@@ -19,6 +19,13 @@
         <input id="full_name" name="full_name" value="{{ form.full_name | default('') }}"
                autocomplete="name" maxlength="60" required>
 
+        <label for="username">{{ t.username }}</label>
+        <input id="username" name="username" autocomplete="username"
+               value="{{ form.username | default('') }}" autocapitalize="none" spellcheck="false"
+               minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}"
+               aria-describedby="username-hint" required>
+        <small id="username-hint" class="field-hint muted">{{ t.username_hint }}</small>
+
         <label for="password">{{ t.password }}</label>
         <input id="password" name="password" type="password"
                autocomplete="new-password" minlength="8" required>
