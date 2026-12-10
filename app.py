@@ -470,6 +470,13 @@ def signup():
                 "cashapp_tag", "zelle_handle", "applepay_phone",
             )
         }
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if len(password) < 8:
+            return page("signup.html", form=form, signup_error="password_too_short"), 400
+        if password != confirm_password:
+            return page("signup.html", form=form, signup_error="password_mismatch"), 400
         return page("signup.html", form=form, coming_soon=True)
 
     return page("signup.html", form={})

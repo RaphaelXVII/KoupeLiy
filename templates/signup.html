@@ -29,7 +29,11 @@
 
         <label for="confirm_password">{{ t.confirm_password }}</label>
         <input id="confirm_password" name="confirm_password" type="password"
-               autocomplete="new-password" minlength="8" required>
+               autocomplete="new-password" minlength="8" required
+               {% if signup_error %}aria-describedby="signup-password-error"{% endif %}>
+        {% if signup_error %}
+          <p id="signup-password-error" class="error" role="alert">{{ t[signup_error] }}</p>
+        {% endif %}
       </fieldset>
 
       <fieldset class="form-section">
