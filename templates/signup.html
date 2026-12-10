@@ -12,6 +12,7 @@
     {% endif %}
 
     <form method="post" action="{{ url_for('signup', lang=g.lang) }}">
+      {# Collect the name and credentials, and display password validation errors. #}
       <fieldset class="form-section">
         <legend>{{ t.sec_account }}</legend>
 
@@ -39,6 +40,7 @@
         {% endif %}
       </fieldset>
 
+      {# Collect the public name and preferred check-in link for this barber. #}
       <fieldset class="form-section">
         <legend>{{ t.sec_identity }}</legend>
 
@@ -54,6 +56,7 @@
         <small id="slug-hint" class="field-hint muted">{{ t.slug_hint }}</small>
       </fieldset>
 
+      {# Collect optional payment details for the barber profile. #}
       <fieldset class="form-section">
         <legend>{{ t.sec_payments }}</legend>
         <p class="field-hint muted">{{ t.payments_note }}</p>

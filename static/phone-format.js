@@ -20,6 +20,7 @@
     return digits.slice(0, 3) + "-" + digits.slice(3, 6) + "-" + digits.slice(6);
   }
 
+  // Format the existing field value and handle later edits as the customer types.
   function attach(input) {
     if (!input) {
       return;
@@ -41,6 +42,7 @@
     });
   }
 
+  // Wait until the join form exists before looking up its phone field.
   document.addEventListener("DOMContentLoaded", function () {
     attach(document.getElementById("phone"));
   });

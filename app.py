@@ -106,6 +106,7 @@ def login_required(view):
 
     @wraps(view)
     def wrapped(*args, **kwargs):
+        """Check the session before passing the request to the protected view."""
         if not session.get("barber"):
             return redirect(url_for("login", next=request.path, lang=g.lang))
         return view(*args, **kwargs)
@@ -445,18 +446,10 @@ def login():
 
 @app.route("/barber/signup", methods=["GET", "POST"])
 def signup():
-    """Barber account sign-up.
+    """Show the signup form on GET and check the two passwords on POST.
 
-    FRONT-END SHELL ONLY — this page collects the fields a barber account will
-    need (credentials, their public shop link/slug, and optional payment
-    handles), but it does NOT create accounts yet. The real backend (a barbers
-    table, password hashing, email verification, sessions scoped per barber)
-    is intentionally deferred; the plan is to build it on a managed auth +
-    Postgres service (e.g. Supabase) rather than hand-rolled auth.
-
-    GET  -> show the sign-up form.
-    POST -> re-render with a "coming soon" notice, preserving what was typed so
-            nothing a barber enters is lost. No data is stored.
+    Invalid submissions return status 400 and refill the non-password fields.
+    Valid submissions show the preview notice. Account creation is still pending.
     """
     if session.get("barber"):
         return redirect(url_for("barber", lang=g.lang), code=303)

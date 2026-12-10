@@ -1,9 +1,11 @@
+# The language picker uses these codes and display names.
 LANGUAGES = {
     "en": "English",
     "es": "Español",
     "ht": "Kreyòl Ayisyen",
 }
 
+# Templates look up the same message key in the selected language.
 MESSAGES = {
     "en": {
         "join": "Join the line",

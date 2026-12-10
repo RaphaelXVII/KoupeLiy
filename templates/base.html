@@ -28,6 +28,7 @@
            lang="{{ code }}"{% if code == g.lang %} aria-current="true"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
+    {# Each page supplies its own content inside this shared layout. #}
     {% block content %}{% endblock %}
   </main>
 </body>
