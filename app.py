@@ -337,6 +337,16 @@ def complete(token):
     return redirect(url_for("barber", lang=g.lang), code=303)
 
 
+@app.post("/barber/clear")
+@login_required
+def clear_queue():
+    """Mark everyone in the dashboard's waiting queue as complete."""
+    db = database()
+    with db:
+        db.execute("UPDATE tickets SET completed = 1 WHERE completed = 0")
+    return redirect(url_for("barber", lang=g.lang), code=303)
+
+
 @app.after_request
 def prevent_queue_caching(response):
     """Stop browsers from caching dynamic pages so positions stay current.
